@@ -6,7 +6,7 @@ import math
 import json
 import datetime
 
-# Database setup here
+# Database setup 
 DATABASE_NAME = 'tvm_quiz.db'
 
 def init_db():
