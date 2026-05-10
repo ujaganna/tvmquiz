@@ -1,3 +1,4 @@
+
 import streamlit as st
 import time
 import sqlite3
@@ -6,6 +7,40 @@ import random
 import math
 import json
 import datetime
+
+# --- Helper Functions for Answer Checking and Formatting ---
+def get_answer_type(q_type):
+    """
+    Returns 'amount' for 2 decimal, 'percent' for 4 decimal, else 'amount'.
+    """
+    percent_types = ["EAR", "Interest_Rate_Interpolation"]
+    if q_type in percent_types:
+        return 'percent'
+    else:
+        return 'amount'
+
+def get_tolerance_and_decimals(q_type):
+    ans_type = get_answer_type(q_type)
+    if ans_type == 'amount':
+        return 0.05, 2
+    elif ans_type == 'percent':
+        return 0.0005, 4
+    else:
+        return 0.0001, 4
+
+def check_answer(student_answer, correct_answer, q_type):
+    tolerance, decimals = get_tolerance_and_decimals(q_type)
+    try:
+        student_val = float(student_answer)
+        return abs(student_val - correct_answer) <= tolerance
+    except Exception:
+        return False
+
+def format_answer(ans, q_type):
+    _, decimals = get_tolerance_and_decimals(q_type)
+    if isinstance(ans, float):
+        return f"{ans:.{decimals}f}"
+    return str(ans)
 
 # Database setup 
 DATABASE_NAME = 'tvm_quiz.db'
@@ -399,34 +434,15 @@ elif st.session_state.get("roll_number_submitted", False):
                     st.session_state.quiz_completed_pending_confirmation = False
                     st.session_state.quiz_completed = True
                     st.session_state.quiz_end_time = now  # End timer
-                    # --- Scoring Logic ---
-                    score = 0
 
+                    # --- Scoring Logic (with tolerance and formatting) ---
+                    score = 0
                     for i, q in enumerate(st.session_state.question_data):
                         correct_answer = q["answer"]
+                        q_type = q.get("type", "")
                         student_answer_str = st.session_state.student_answers.get(str(i), "").strip()
-                        try:
-                            student_answer = float(student_answer_str)
-                            # Determine tolerance based on decimals in correct_answer
-                            # If answer has 2 decimals, allow ±0.05; if 4 decimals, allow ±0.0005
-                            if isinstance(correct_answer, float):
-                                str_ans = f"{correct_answer:.10f}".rstrip('0').rstrip('.')
-                                if '.' in str_ans:
-                                    decimals = len(str_ans.split('.')[-1])
-                                else:
-                                    decimals = 0
-                                if decimals == 2:
-                                    tolerance = 0.05
-                                elif decimals == 4:
-                                    tolerance = 0.0005
-                                else:
-                                    tolerance = 0.0001
-                            else:
-                                tolerance = 0.0001
-                            if abs(student_answer - correct_answer) <= tolerance:
-                                score += 1
-                        except ValueError:
-                            pass
+                        if check_answer(student_answer_str, correct_answer, q_type):
+                            score += 1
 
                     st.session_state.marks = score
                     st.success(f"Quiz completed! Your score: {st.session_state.marks} out of {len(st.session_state.question_data)}")
@@ -454,11 +470,13 @@ elif st.session_state.get("roll_number_submitted", False):
                     finally:
                         conn.close()
 
+
                     st.subheader("Correct Answers:")
                     for i, q in enumerate(st.session_state.question_data):
+                        q_type = q.get("type", "")
                         st.markdown(f"**Question {i+1}:** {q['question']}")
                         st.markdown(f"Your Answer: {st.session_state.student_answers.get(str(i), 'Not answered')}")
-                        st.markdown(f"Correct Answer: {q['answer']:.4f}" if isinstance(q['answer'], float) else f"Correct Answer: {q['answer']}")
+                        st.markdown(f"Correct Answer: {format_answer(q['answer'], q_type)}")
                         st.markdown("---")
 
             with col_cancel:
