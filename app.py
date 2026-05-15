@@ -6,7 +6,7 @@ import random
 import math
 import json
 import datetime
-
+ 
 # --- Helper Functions for Answer Checking and Formatting ---
 def get_answer_type(q_type):
     """
@@ -30,7 +30,7 @@ def get_tolerance_and_decimals(q_type):
 def check_answer(student_answer, correct_answer, q_type):
     tolerance, decimals = get_tolerance_and_decimals(q_type)
     try:
-        student_val = float(student_answer)
+        student_val = float(str(student_answer).replace(",", ""))
         return abs(student_val - correct_answer) <= tolerance
     except Exception:
         return False
